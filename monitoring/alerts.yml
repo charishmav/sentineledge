@@ -1,0 +1,6 @@
+groups:
+  - name: sentinel
+    rules:
+      - { alert: ApiDown, expr: 'up{job="api"} == 0', for: 1m }
+      - { alert: QueueBacklog, expr: "queue_backlog > 10", for: 2m }
+      - { alert: DeadBatches, expr: "dead_batches > 0" }

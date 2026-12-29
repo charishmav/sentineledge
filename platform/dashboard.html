@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>SentinelEdge</title>
+<style>:root{color-scheme:light dark}body{font-family:system-ui;margin:2rem}td,th{padding:.4rem 1rem;text-align:left}</style>
+<h1>SentinelEdge alerts</h1><p id="status">Loading</p>
+<table><thead><tr><th>Time<th>Type<th>Source</tr></thead><tbody id="rows"></tbody></table>
+<script>
+async function load(){
+  try{
+    const r=await fetch('/alerts'); if(!r.ok) throw new Error(r.status);
+    const data=await r.json(); rows.textContent='';
+    for(const a of data){const tr=rows.insertRow();
+      for(const v of [new Date(a.ts*1000).toLocaleString(),a.type,a.ip]) tr.insertCell().textContent=v;}
+    document.getElementById('status').textContent=data.length+' alerts';
+  }catch(e){document.getElementById('status').textContent='Cannot reach platform';}
+}
+load(); setInterval(load,5000);
+</script>

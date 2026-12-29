@@ -1,0 +1,68 @@
+x-app: &app
+  build: ./platform
+  image: sentineledge-api:0.2
+  environment: { DB_URL: "postgresql://sentinel:${DB_PASSWORD}@db/sentinel", GATEWAY_KEY: "${GATEWAY_KEY}" }
+  depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+  restart: unless-stopped
+  networks: [backend]
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: sentinel, POSTGRES_PASSWORD: "${DB_PASSWORD}" }
+    volumes: [ "pg:/var/lib/postgresql/data", "./platform/init.sql:/docker-entrypoint-initdb.d/init.sql:ro" ]
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sentinel"], interval: 3s, retries: 20 }
+    networks: [backend]
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes: [ "redis:/data" ]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 20 }
+    networks: [backend]
+  api: *app
+  worker:
+    <<: *app
+    command: python worker.py
+  gateway:
+    image: nginx:1.27-alpine
+    ports: ["8443:8443"]
+    environment: { GATEWAY_KEY: "${GATEWAY_KEY}" }
+    volumes:
+      - ./gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs/server.crt:/certs/server.crt:ro
+      - ./certs/server.key:/certs/server.key:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+    depends_on: [api]
+    networks: [backend, edge-a, edge-b]
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes: [ "./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro", "./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro" ]
+    networks: [backend]
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports: ["127.0.0.1:3001:3000"]
+    volumes: [ "./monitoring/grafana:/etc/grafana/provisioning:ro" ]
+    networks: [backend, monitor]
+  site-a:
+    build: ./agent
+    profiles: [agents]
+    restart: unless-stopped
+    environment: { LOG: /logs/site-a.log }
+    volumes:
+      - ./logs/site-a:/logs
+      - ./certs/site-a.crt:/certs/site.crt:ro
+      - ./certs/site-a.key:/certs/site.key:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+    networks: [edge-a]
+  site-b:
+    build: ./agent
+    profiles: [agents]
+    restart: unless-stopped
+    environment: { LOG: /logs/site-b.log }
+    volumes:
+      - ./logs/site-b:/logs
+      - ./certs/site-b.crt:/certs/site.crt:ro
+      - ./certs/site-b.key:/certs/site.key:ro
+      - ./certs/ca.crt:/certs/ca.crt:ro
+    networks: [edge-b]
+networks: { edge-a: {}, edge-b: {}, monitor: {}, backend: { internal: true } }
+volumes: { pg: {}, redis: {} }

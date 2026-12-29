@@ -1,0 +1,15 @@
+  map $ssl_client_s_dn $site { ~CN=(?<cn>[^,]+) $cn; }
+  server {
+    listen 8443 ssl;
+    ssl_certificate /certs/server.crt;
+    ssl_certificate_key /certs/server.key;
+    ssl_client_certificate /certs/ca.crt;
+    ssl_verify_client on;
+    ssl_protocols TLSv1.3;
+    location = /metrics { return 404; }
+    location / {
+      proxy_set_header X-Site $site;
+      proxy_set_header X-Gateway-Key "${GATEWAY_KEY}";
+      proxy_pass http://api:8000;
+    }
+  }

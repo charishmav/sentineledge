@@ -1,0 +1,22 @@
+# Secrets and certificates
+.env
+.env.*
+!.env.example
+certs/
+certs-before-ca-fix/
+*.key
+*.pem
+*.csr
+*.srl
+
+# Logs and runtime files
+logs/
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local environments
+.venv/
+venv/
+.DS_Store
