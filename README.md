@@ -112,6 +112,3 @@ Test recovery by stopping and restarting individual SentinelEdge services, such 
 - Operational alert notifications
 - Performance and load benchmarks
 
-## License
-
-Add a license before distributing or accepting external contributions.
